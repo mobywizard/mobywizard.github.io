@@ -1,7 +1,8 @@
 // The host owns the deck and validates moves. Guests receive seat-specific snapshots.
 const invite=new URLSearchParams(location.hash.slice(1)).get('room')
 const roomId=/^dw-[a-f0-9-]{36}$/.test(invite)?invite:null
-const roomUrl=id=>location.href.split('#')[0]+'#room='+id
+const hostKey=new URLSearchParams(location.hash.slice(1)).get('key')
+const roomUrl=id=>location.href.split('#')[0]+'#room='+id+'&key='+room.identity.pub
 function loadPeer(){
   if(window.Peer) return Promise.resolve()
   return new Promise((resolve,reject)=>{
@@ -16,6 +17,8 @@ function finishRoom(message) {
   const r=room
   room=null
   clearTimeout(r?.timeout)
+  clearTimeout(r?.fallback)
+  r?.stopRelay?.()
   r?.peer?.destroy()
   if(location.hash)history.replaceState(null,'',location.pathname+location.search)
   modal.close()
@@ -34,7 +37,7 @@ function setupRoom(id){
   panel(id?'Join table':'Play with friends',
     '<label class="line">Your name<input type="text" id="nickname" autocomplete="off" maxlength="8" placeholder="'+(id?'Guest':'Host')+'"></label>'+
     (id?'':blindSelect()+'<label><input type="checkbox" id="fill"> Fill open seats with bots</label>')+
-    '<p>2–4 players · Play chips only. Share the link with friends you trust. The host deals and must keep the tab open.</p><button class="action" id="connect">'+(id?'Join table':'Create room')+'</button>')
+    '<p>2–4 players · Play chips only. Share the link with friends you trust. The host deals and must keep the tab open. If direct play fails, the game tries an encrypted relay.</p><button class="action" id="connect">'+(id?'Join table':'Create room')+'</button>')
   $('connect').onclick=()=>connectRoom(id,safeName($('nickname').value)||(id?'Guest':'Host'),$('fill')?.checked,Number($('stakes')?.value))
 }
 function waiting(message) {
@@ -46,14 +49,15 @@ async function connectRoom(id,name,fill,stake) {
   const r=room={host:!id,seats:[null],names:[name],playing:false}
   waiting(id?'Connecting to the host...':'Creating your invite...')
   const fail=()=>{if(room===r&&!r.playing)finishRoom('Could not connect. Check your network and make sure the host is still in the lobby.')}
-  r.timeout=setTimeout(fail,22000)
+  r.timeout=setTimeout(fail,30000)
   try {
+    r.identity=await identity()
     await loadPeer()
     if(room!==r)return
     const peer=r.peer=new Peer('dw-'+crypto.randomUUID(),{secure:true})
     peer.on('error',err=>{
       if(room!==r)return
-      if(!r.playing&&(!r.host||!r.ready))fail()
+      if(!r.ready||(!r.host&&!hostKey&&!r.playing))fail()
       else if(err.type==='network'||err.type==='socket-error') {
         if(!r.playing)finishRoom('The connection service is offline. Create a new table to try again.')
       }
@@ -61,7 +65,19 @@ async function connectRoom(id,name,fill,stake) {
     peer.on('open',ownId=>{
       if(room!==r||r.ready)return
       r.ready=true
-      if(id) return joinHost(r,id,name)
+      if(id) {
+        joinHost(r,id,name)
+        if(hostKey)r.fallback=setTimeout(()=>{
+          if(room!==r||r.admitted)return
+          const direct=r.link
+          r.link=null
+          direct?.close()
+          waiting('Trying the backup connection...')
+          relay(r,id,name,hostKey).catch(fail)
+        },5500)
+        return
+      }
+      relay(r,ownId,name,r.identity.pub).catch(()=>{})
       clearTimeout(r.timeout)
       panel('Private table','<p>Share your invite link before dealing.</p><input aria-label="Invite link" type="text" readonly id="url"><div class="options"><button class="minor" id="copy">Copy link</button><button class="minor" id="cancel">Cancel</button></div><p id="players"></p><p>Blinds '+stake+' / '+stake*2+(fill?' · Bots fill open seats':' · Friends only')+'</p><button id="start" class="action" disabled>Waiting for friends</button>',true)
       $('url').value=roomUrl(ownId)
@@ -101,7 +117,7 @@ function lobby(r){
 }
 function acceptGuest(r,c){
   c.on('open',()=>{
-    if(room!==r)return
+    if(room!==r||!c.open)return
     if(r.playing||r.names.length>=4){
       c.send({full:true})
       setTimeout(()=>c.close(),800)
@@ -154,12 +170,17 @@ function validView(g,i){
     Array.isArray(g.winners)&&g.winners.every(w=>num(w.i)&&w.i<g.players.length&&num(w.amount))
 }
 function joinHost(r,id,name){
-  const link=r.link=r.peer.connect(id,{reliable:true,metadata:{name}})
-  const lost=()=>{if(room===r)finishRoom('The host disconnected or ended the game.')}
+  attachHost(r,r.peer.connect(id,{reliable:true,metadata:{name}}))
+}
+function attachHost(r,link){
+  r.link=link
+  const lost=()=>{if(room===r&&r.link===link)finishRoom('The host disconnected or ended the game.')}
   link.on('close',lost)
   link.on('error',lost)
   link.on('data',m=>{
-    if(room!==r||!m)return
+    if(room!==r||r.link!==link||!m)return
+    r.admitted=true
+    clearTimeout(r.fallback)
     if(m.full)return finishRoom('This table is full or already playing.')
     if(m.lobby&&!r.playing){
       clearTimeout(r.timeout)
