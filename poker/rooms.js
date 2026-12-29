@@ -77,9 +77,9 @@ async function connectRoom(id,name,fill,stake) {
         },5500)
         return
       }
-      relay(r,ownId,name,r.identity.pub).catch(()=>{})
+      relay(r,ownId,name,r.identity.pub).catch(()=>{if(room===r&&$('backup'))$('backup').textContent='Direct connections only'})
       clearTimeout(r.timeout)
-      panel('Private table','<p>Share your invite link before dealing.</p><input aria-label="Invite link" type="text" readonly id="url"><div class="options"><button class="minor" id="copy">Copy link</button><button class="minor" id="cancel">Cancel</button></div><p id="players"></p><p>Blinds '+stake+' / '+stake*2+(fill?' · Bots fill open seats':' · Friends only')+'</p><button id="start" class="action" disabled>Waiting for friends</button>',true)
+      panel('Private table','<p>Share your invite link before dealing.</p><input aria-label="Invite link" type="text" readonly id="url"><div class="options"><button class="minor" id="copy">Copy link</button><button class="minor" id="cancel">Cancel</button></div><p id="players"></p><p id="backup">Preparing backup connection...</p><p>Blinds '+stake+' / '+stake*2+(fill?' · Bots fill open seats':' · Friends only')+'</p><button id="start" class="action" disabled>Waiting for friends</button>',true)
       $('url').value=roomUrl(ownId)
       $('copy').onclick=async()=>{
         $('url').select()

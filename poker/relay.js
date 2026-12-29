@@ -39,7 +39,7 @@ async function relay(r,id,name,hostKey){
     let out=0,seq=0,chain=Promise.resolve()
     function send(data){
       chain=chain.then(async()=>{
-        if(!client.connected)return
+        if(!client.connected&&data.ping)return
         const iv=crypto.getRandomValues(new Uint8Array(12))
         const msg=enc.encode(JSON.stringify({id,to:remote,n:++out,...data}))
         const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,msg)
@@ -73,7 +73,7 @@ async function relay(r,id,name,hostKey){
   }
   let queue=Promise.resolve()
   if(room!==r)return
-  const client=mqtt.connect('wss://test.mosquitto.org:8081/mqtt',{clean:true,reconnectPeriod:3500,connectTimeout:8000})
+  const client=mqtt.connect('wss://public.cloud.shiftr.io',{username:'public',password:'public',clean:true,reconnectPeriod:3500,connectTimeout:8000})
   client.on('message',(dest,bytes)=>{
     if(room!==r||bytes.length>100000||dest!==endpoint(local))return
     queue=queue.then(async()=>{
@@ -84,9 +84,22 @@ async function relay(r,id,name,hostKey){
       await link.receive(iv,body)
     }).catch(()=>{})
   })
-  client.on('error',()=>{})
-  const hello=()=>{if(!r.host&&!r.admitted)links.get(hostKey).send({hello:name})}
-  client.on('connect',()=>client.subscribe(endpoint(local),{qos:1},hello))
+  function status(text){
+    if(room!==r||r.playing)return
+    if(r.host&&$('backup'))$('backup').textContent=text
+    if(!r.host&&!r.admitted&&$('notice'))$('notice').textContent=text
+  }
+  client.on('error',()=>status('Relay unavailable. Retrying...'))
+  client.on('offline',()=>status('Relay disconnected. Retrying...'))
+  const hello=()=>{if(client.connected&&!r.host&&!r.admitted)links.get(hostKey).send({hello:name})}
+  client.on('connect',()=>{
+    status('Connecting to relay...')
+    client.subscribe(endpoint(local),{qos:1},err=>{
+      if(err)return status('Relay subscription failed.')
+      status(r.host?'Backup connection ready':'Connected. Waiting for the host...')
+      hello()
+    })
+  })
   const retry=setInterval(hello,2500)
   const heartbeat=setInterval(()=>{
     for(const link of links.values())if(link.conn.open){
