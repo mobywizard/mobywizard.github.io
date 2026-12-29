@@ -33,7 +33,7 @@ async function relay(r,id,name,hostKey){
   const topic='deadwood/v1/'+to64(await crypto.subtle.digest('SHA-256',enc.encode(id)))
   const local=r.identity.pub
   const links=new Map()
-  const endpoint=remote=>topic+'/'+(remote===hostKey?'host':remote)
+  const endpoint=remote=>topic+'/'+(remote===hostKey?'host':remote.slice(0,40))
   async function make(remote){
     const key=await sessionKey(r.identity,remote)
     let out=0,seq=0,chain=Promise.resolve()
