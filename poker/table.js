@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 const fmt=n=>n.toLocaleString('en-US')
 const safeName=str=>String(str).replace(/[^A-Za-z0-9]/g,'').slice(0,8)
 const bots=['You','Tex','Ruby','Duke']
-const stageName={open:'FIRST BET',draw:'DRAW',final:'FINAL BET',end:'SHOWDOWN'}
+const stageName={preflop:'PREFLOP',flop:'FLOP',turn:'TURN',river:'RIVER',end:'SHOWDOWN'}
 const suitsText=['spades','diamonds','clubs','hearts']
 const voice=['000000000100','000010001010','000110100010','001110010001','111110010001','111110010001','111110010001','001110010001','000110100010','000010001010','000000000100','000000000000']
 const silent=voice.map((s,i)=>s.slice(0,6)+(['000000','000000','000000','100010','010100','001000','010100','100010'][i]||'000000'))
@@ -34,7 +34,7 @@ document.addEventListener('pointerdown',()=>{
 $('sound').onclick=()=>{enabled=!enabled;soundButton();clickSound(true)}
 soundButton()
 
-let game,me=0,room=null,delay=580,small=5,turnTimer,selected=new Set(),oldCards='',archive=[]
+let game,me=0,room=null,delay=580,small=5,turnTimer,oldCards='',archive=[]
 const modal=$('modal')
 function panel(title,content,locked=false) {
   $('heading').textContent=title
@@ -54,7 +54,7 @@ $('settings').onclick=()=>{
   panel('Table settings',(room?'':blindSelect())+
     (!room||room.host?'<label class="line">Bot speed<select id="speed"><option value="300">Fast</option><option value="580">Normal</option><option value="1100">Relaxed</option></select></label>':'')+
     '<p>Play chips only. Each seat starts with 1,000. Empty stacks refill on the next deal.</p>'+
-    '<details><summary>How to play</summary><p>The dealer (D) moves clockwise. The next two players post the small blind (SB) and big blind (BB). Heads-up, the dealer posts the small blind. Action starts left of the big blind.</p><p>Call, raise or fold. After betting, select up to five cards to replace or stand pat. The draw and final betting round start left of the dealer.</p><p>No limit. A raise must match the last full raise or go all in. The best five-card hand takes the pot. Ties split it. All-ins can create side pots.</p></details>'+
+    '<details><summary>How to play</summary><p>The dealer (D) moves clockwise. The next two players post the small blind (SB) and big blind (BB). Heads-up, the dealer posts the small blind. Action starts left of the big blind.</p><p>You get two private cards. Bet before the flop, then again after the flop (three shared cards), the turn (one more) and the river (the fifth). After the flop, action starts to the left of the dealer.</p><p>No limit. A raise must match the last full raise or go all in. Make the best five-card hand from the board and either, both or neither of your private cards. Ties split it. All-ins can create side pots.</p></details>'+
     '<details><summary>Hand rankings</summary><ol>'+[...Poker.labels].reverse().map(s=>'<li>'+s+'</li>').join('')+'</ol></details>'+
     (room?'<button id="leave" class="action fold">'+(room.host?'End room':'Leave room')+'</button>':'<button class="action" id="fresh">New game</button>'))
   if($('speed')) {
@@ -64,31 +64,42 @@ $('settings').onclick=()=>{
   if(room) $('leave').onclick=confirmLeave
   else $('fresh').onclick=()=>{small=+$('stakes').value;modal.close();solo()}
 }
-function card(c,i,mini=false,draw=false) {
+function card(c,i,kind='hole') {
   const s=Poker.suit(c),v=Poker.value(c),face=({11:'J',12:'Q',13:'K',14:'A'})[v]||v
   const pip='<div class="pip '+(v===10?'ten':'')+'">'+face+suits[s]+'</div>'
   const color=s%2?' red':''
-  const name=face+' of '+suitsText[s]
-  if(mini) return '<div class="smallcard'+color+'" aria-label="'+name+'">'+face+suits[s]+'</div>'
-  return '<button aria-label="'+name+'" '+(draw?'aria-pressed="false"':'tabindex="-1" aria-disabled="true"')+' class="card'+color+(draw?' canDraw':'')+'" data-id="'+i+'" style="--i:'+(i-2)+';--y:'+(i-2)**2+'">'+pip+suits[s]+pip+'</button>'
+  const label=' role="img" aria-label="'+face+' of '+suitsText[s]+'"'
+  if(kind==='mini') return '<div class="smallcard'+color+'"'+label+'>'+face+suits[s]+'</div>'
+  return '<div'+label+' class="card '+kind+color+'" style="--i:'+(i*2-1)+'">'+pip+suits[s]+pip+'</div>'
 }
-const fan=Array.from({length:5},(_,i)=>'<div class="back" style="--i:'+(i-2)+';--y:'+(i-2)**2+'"></div>').join('')
+const fan='<div class="back" style="--i:-1"></div><div class="back" style="--i:1"></div>'
+function boardHTML(g,oldCount) {
+  return Array.from({length:5},(_,i)=>{
+    if(i>=g.board.length)return '<div class="slot" aria-hidden="true">'+suits[0]+'</div>'
+    return card(g.board[i],i,'shared'+(i>=oldCount?' flipped':''))
+  }).join('')
+}
 function badge(i){
   const b=i===game.sb?'SB':i===game.bb?'BB':i===game.button?'D':''
   return b?'<div class="badge '+b.toLowerCase()+'" title="'+(b==='SB'?'Small blind'+(game.button===i?' and dealer':''):b==='BB'?'Big blind':'Dealer')+'">'+b+'</div>':''
 }
 const bank=p=>'<span class="bank">'+coin+fmt(p.stack)+'</span>'
 const who=i=>i===me?'You':game.players[i].name
-const handName=p=>Poker.labels[Poker.rank(p.cards)[0]]
+function handName(p) {
+  if(game.board.length)return Poker.labels[Poker.best(p.cards.concat(game.board))[0]]
+  const [a,b]=p.cards.map(Poker.value)
+  const high=['','','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Jack','Queen','King','Ace'][Math.max(a,b)]
+  return a===b?'Pocket pair':high+' high'
+}
 function seat(i,pos){
   const p=game.players[i], revealed=game.show&&!p.fold, active=game.turn===i
   let status=revealed?handName(p):p.action
-  if(active) status=game.phase==='draw'?'Drawing...':'Thinking...'
+  if(active) status='Thinking...'
   if(!p.stack&&!p.fold&&game.phase!=='end'&&!active)status='All in'
-  return '<div class="seat s'+pos+(active?' active':'')+(p.fold?' folded':'')+'"><div class="player">'+portraits[pos]+'<div><div class="name">'+p.name+'</div>'+bank(p)+'</div>'+badge(i)+'</div><div class="backs'+(revealed?' showing':'')+'">'+(revealed?p.cards.map(c=>card(c,0,true)).join(''):fan)+'</div>'+(status?'<div class="state">'+status+'</div>':'')+'</div>'
+  return '<div class="seat s'+pos+(active?' active':'')+(p.fold?' folded':'')+'"><div class="player">'+portraits[pos]+'<div><div class="name">'+p.name+'</div>'+bank(p)+'</div>'+badge(i)+'</div><div class="backs'+(revealed?' showing':'')+'">'+(revealed?p.cards.map(c=>card(c,0,'mini')).join(''):fan)+'</div>'+(status?'<div class="state">'+status+'</div>':'')+'</div>'
 }
 function render(){
-  const g=game, p=g.players[me], turn=g.turn===me, draw=turn&&g.phase==='draw',end=g.phase==='end'
+  const g=game, p=g.players[me], turn=g.turn===me,end=g.phase==='end'
   $('handNo').innerHTML='Hand <strong>#'+String(g.hand).padStart(2,'0')+'</strong>'
   $('blinds').innerHTML='Blinds <strong>'+g.small+' / '+g.big+'</strong>'
   const count=g.players.length
@@ -97,22 +108,25 @@ function render(){
     return rel?seat(i,count===2?2:count===3?rel*2-1:rel):''
   }).join('')
   const result=g.winners.map(w=>who(w.i)+' +'+fmt(w.amount)).join(' · ')
-  $('center').innerHTML=chips()+'<div class="pot">POT <span>'+fmt(Poker.pot(g))+'</span></div>'+
-    (end?'<div class="result">'+result+'</div>':'<div class="stage">'+stageName[g.phase]+'</div>')
+  const summary=end?'<div class="result">'+result+'</div>':
+    '<div class="pot">POT <span>'+fmt(Poker.pot(g))+'</span></div><div class="stage">'+stageName[g.phase]+'</div>'
+  $('center').innerHTML=chips()+summary
   const key=g.hand+'-'+p.cards.join(',')
-  $('cards').classList.toggle('fresh',oldCards!==key)
+  const fresh=oldCards!==key
+  const oldCount=fresh?0:$('board').querySelectorAll('.shared').length
+  if(fresh||oldCount!==g.board.length) $('board').innerHTML=boardHTML(g,oldCount)
+  if(fresh) {
+    $('cards').classList.toggle('fresh',true)
+    $('cards').innerHTML=p.cards.map((c,i)=>card(c,i)).join('')
+  }
   oldCards=key
-  $('cards').innerHTML=p.cards.map((c,i)=>card(c,i,false,draw)).join('')
   $('hero').innerHTML=badge(me)+'You'+bank(p)+'<span class="rank">'+(p.fold?'Folded':handName(p))+'</span>'
   $('cards').style.opacity=p.fold?'.53':'1'
-  selected.clear()
   let buttons=''
   if(end) {
     buttons=me===0?'<button class="action" id="next">Next hand</button>':'<div class="wait">Waiting for host...</div>'
   } else if(!turn) {
-    buttons='<div class="wait">'+who(g.turn)+(g.phase==='draw'?' is drawing...':' is up...')+'</div>'
-  } else if(draw) {
-    buttons='<span class="drawtip">Select cards to replace</span><button class="action raise" id="draw">Stand pat</button>'
+    buttons='<div class="wait">'+who(g.turn)+' is up...</div>'
   } else {
     const {call,canRaise}=Poker.limits(g)
     buttons='<button class="action fold" id="fold">Fold</button><button class="action" id="match">'+(call?'Call '+fmt(call):'Check')+'</button>'+
@@ -123,16 +137,6 @@ function render(){
   if($('fold')) $('fold').onclick=()=>move('fold')
   if($('raise')) $('raise').onclick=raisePanel
   if($('next')) $('next').onclick=()=>dealNext()
-  if($('draw')) $('draw').onclick=()=>move('draw',[...selected])
-  if(draw) document.querySelectorAll('.canDraw').forEach(el=>el.onclick=()=>{
-    const n=+el.dataset.id
-    if(selected.has(n)) selected.delete(n)
-    else selected.add(n)
-    el.classList.toggle('chosen',selected.has(n))
-    el.setAttribute('aria-pressed',selected.has(n))
-    $('draw').textContent=selected.size?'Draw '+selected.size:'Stand pat'
-    clickSound()
-  })
 }
 function raisePanel(){
   const {min,max}=Poker.limits(game)

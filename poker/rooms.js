@@ -161,11 +161,13 @@ function broadcast(){
 }
 function validView(g,i){
   const num=n=>Number.isSafeInteger(n)&&n>=0
-  return g&&num(i)&&i>0&&Array.isArray(g.players)&&g.players.length<=4&&g.players[i]?.cards?.length===5&&
-    ['open','draw','final','end'].includes(g.phase)&&[g.small,g.big,g.hand,g.price,g.minRaise].every(num)&&
+  return g&&num(i)&&i>0&&Array.isArray(g.players)&&g.players.length<=4&&g.players[i]?.cards?.length===2&&
+    ['preflop','flop','turn','river','end'].includes(g.phase)&&
+    Array.isArray(g.board)&&[0,3,4,5].includes(g.board.length)&&g.board.every(c=>num(c)&&c<52)&&
+    (g.phase==='end' ? (!g.show||g.board.length===5) : g.board.length==={preflop:0,flop:3,turn:4,river:5}[g.phase])&&[g.small,g.big,g.hand,g.price,g.minRaise].every(num)&&
     (g.turn===-1||num(g.turn)&&g.turn<g.players.length)&&
-    g.players.every(p=>typeof p.name==='string'&&safeName(p.name)===p.name&&typeof p.action==='string'&&
-      /^[A-Za-z0-9 ]*$/.test(p.action)&&[p.stack,p.total,p.bet].every(num)&&Array.isArray(p.cards)&&p.cards.every(c=>num(c)&&c<52))&&
+    g.players.every((p,n)=>Array.isArray(p.cards)&&p.cards.length===(n===i||(g.show&&!p.fold)?2:0)&&typeof p.name==='string'&&safeName(p.name)===p.name&&typeof p.action==='string'&&
+      /^[A-Za-z0-9 ]*$/.test(p.action)&&[p.stack,p.total,p.bet].every(num)&&p.cards.every(c=>num(c)&&c<52))&&
     Array.isArray(g.log)&&g.log.every(line=>typeof line==='string'&&!/[<>]/.test(line))&&
     Array.isArray(g.winners)&&g.winners.every(w=>num(w.i)&&w.i<g.players.length&&num(w.amount))
 }
