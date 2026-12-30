@@ -1,0 +1,15 @@
+# Temporary site shutdown. Revert this commit to restore the normal Pages build.
+exclude:
+  - "*"
+  - index.html
+  - README.md
+  - ABOUT-ME.md
+  - _posts
+  - games
+  - pazaak
+  - dejarik
+  - poker
+include:
+  - 404.html
+readme_index:
+  enabled: false
