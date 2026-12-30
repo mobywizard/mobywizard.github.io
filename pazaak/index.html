@@ -3,7 +3,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Perfidious • Pazaak</title>
-<link rel="stylesheet" href="table.css">
+<link rel="stylesheet" href="table.css?v=2">
 <link rel="stylesheet" href="faces.css">
 <body>
 <canvas id="sky"></canvas>
@@ -12,7 +12,7 @@
 <path fill="currentColor" fill-rule="evenodd" d="M32 0 39 32 32 49 25 32ZM32 13 29 32 32 40 35 32ZM4 13 22 24 22 32 2 19ZM60 13 42 24 42 32 62 19ZM1 24 22 37 29 53 10 41ZM63 24 42 37 35 53 54 41ZM14 47 32 56 50 47 32 64Z"/>
 </symbol></svg>
 <header><div class="brand"><svg><use href="#crest"/></svg><div>PAZAAK<small>PERFIDIOUS</small></div></div>
-<nav><button id="audio" aria-label="Toggle sound" title="Toggle sound"></button><button id="rules">How to play</button><button id="setup">New match</button></nav></header>
+<nav><button id="audio" aria-label="Toggle sound" title="Toggle sound"></button><button id="rules">How to play</button><button id="online">Play a friend</button><button id="setup">New match</button></nav></header>
 <main>
 <div class="set"><span id="set"></span><small>FIRST TO THREE</small></div>
 <section id="table">
@@ -24,5 +24,5 @@
 <div class="controls"><div id="hint"></div><div class="actions"><button id="stand">Stand</button><button id="end">End turn <span>›</span></button></div></div></footer>
 </main>
 <dialog id="modal" aria-labelledby="title"></dialog>
-<script src="sky.js"></script><script src="game.js"></script>
+<script src="sky.js"></script><script src="game.js?v=2"></script><script src="online.js?v=2"></script>
 </body></html>

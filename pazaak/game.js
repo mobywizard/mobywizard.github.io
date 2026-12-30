@@ -28,6 +28,7 @@ function audioIcon(){
 }
 $('audio').onclick=()=>{sound=!sound;audioIcon();tone()}
 audioIcon()
+let room=null,onlineDraft=null
 let ids=[12,37],draft,players,round,active,pile,used,finished,timer,result,level=1,difficulty
 const total=p=>p.board.reduce((s,c)=>s+c.v,0)
 function start(){
@@ -58,9 +59,9 @@ function deal(who){
  if(p.board.length===9||total(p)===20){
   active=-1;render()
   later(()=>complete(who,true),550)
- }else if(who===1)later(cpu)
+ }else if(who===1&&!room)later(cpu)
  else if(total(p)>20&&!options(p).length){
-  active=-1;render();later(()=>complete(0,true))
+  active=-1;render();later(()=>complete(who,true))
  }
 }
 function options(p){
@@ -108,7 +109,12 @@ function settle(winner,reason){
  if(winner!==-1)players[winner].wins++
  const over=players.some(p=>p.wins===3)
  result=winner===-1?'Set tied':(winner?'You lost':'You won')+(over?' the match':' the set')
+ if(room){
+  room.outcome={winner,reason}
+  room.ready=[false,false]
+ }
  render();tone(winner===0?980:250)
+ if(room)return scorePanel()
  popup(result,'<p>'+reason+'</p>'+players.map(p=>'<div class="pick">'+face(p.id)+'<div><small>'+p.wins+' sets won</small>'+names[p.id]+' · '+total(p)+'</div></div>').join('')+
  '<button class="primary" id="continue">'+(over?'Rematch':'Next set')+'</button><button class="pick" id="choose">Change matchup</button>',false)
  $('continue').onclick=over?start:nextSet
@@ -120,11 +126,14 @@ function card(v,type='',i){
  return '<'+tag+' class="card '+type+'" '+(button?'data-i="'+i+'" '+(active!==0||used?'disabled':''):'')+'><em></em><b>'+value+'</b><svg viewBox="0 0 64 64"><use href="#crest"/></svg></'+tag+'>'
 }
 function render(dealt=false){
+ if(room?.host&&room.playing)broadcastState()
  $('set').textContent='SET '+String(round).padStart(2,'0')
  players.forEach((p,i)=>{
   const el=$(i?'rival':'you')
-  el.innerHTML='<button title="Select character" class="identity"><span class="facewrap">'+face(p.id)+'</span><strong>'+names[p.id]+'</strong><small>'+(i?'CPU':'You')+' · '+(p.stood?'Standing':ranks[p.id])+'</small><span class="wins" aria-label="'+p.wins+' sets won">'+[1,2,3].map(n=>'<i class="'+(n<=p.wins?'lit':'')+'"></i>').join('')+'</span></button><div class="deck">'+p.board.map(c=>card(c.v,c.type)).join('')+'<div class="slot"></div>'.repeat(9-p.board.length)+'</div><div class="total"><span>Total</span><b>'+total(p)+'</b></div>'
-  el.querySelector('button').onclick=()=>{setup();select(i)}
+  el.innerHTML='<button title="Select character" class="identity"><span class="facewrap">'+face(p.id)+'</span><strong>'+names[p.id]+'</strong><small>'+(i?(room?.playing?'Rival':'CPU'):'You')+' · '+(p.stood?'Standing':ranks[p.id])+'</small><span class="wins" aria-label="'+p.wins+' sets won">'+[1,2,3].map(n=>'<i class="'+(n<=p.wins?'lit':'')+'"></i>').join('')+'</span></button><div class="deck">'+p.board.map(c=>card(c.v,c.type)).join('')+'<div class="slot"></div>'.repeat(9-p.board.length)+'</div><div class="total"><span>Total</span><b>'+total(p)+'</b></div>'
+  const identity=el.querySelector('button')
+  if(room?.playing){identity.title='Online match';identity.onclick=roomInfo}
+  else identity.onclick=()=>{setup();select(i)}
   if(dealt&&active===i)el.querySelectorAll('.card')[p.board.length-1].classList.add('dealt')
  })
  const p=players[0],mine=active===0,high=total(p)>20
@@ -135,8 +144,8 @@ function render(dealt=false){
  $('stand').disabled=$('end').disabled=!mine||high
  $('hint').textContent=finished?'Set complete':!mine?'Waiting for the table…':high?'Play a negative card to stay in.':used?'Side card played. Stand or end your turn.':p.hand.some(Boolean)?'Play a side card, stand, or end your turn.':'Stand or end your turn.'
 }
-$('stand').onclick=()=>complete(0,true)
-$('end').onclick=()=>complete(0,false)
+$('stand').onclick=()=>move('stand')
+$('end').onclick=()=>move('end')
 $('hand').onclick=e=>{
  const btn=e.target.closest('button')
  if(!btn||used||active!==0)return
@@ -145,8 +154,7 @@ $('hand').onclick=e=>{
  if(!choices.length){$('hint').textContent='That card would put you over 20.';return}
  popup('Play side card?','<p>This card is spent for the rest of the match.</p><div class="actions">'+choices.map(o=>'<button class="gold">'+(o.value>0?'+':'')+o.value+' → '+o.sum+'</button>').join('')+'</div>')
  modal.querySelectorAll('.gold').forEach((b,j)=>b.onclick=()=>{
-  modal.close();play(0,i,choices[j].value)
-  if(total(p)===20||p.board.length===9)complete(0,true)
+  modal.close();move('card',i,choices[j].value)
  })
 }
 function popup(title,html,close=true){
@@ -155,11 +163,13 @@ function popup(title,html,close=true){
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
-modal.oncancel=e=>{if(finished)e.preventDefault()}
+modal.oncancel=e=>{if((finished||room||onlineDraft)&&!modal.querySelector('.close'))e.preventDefault()}
 function setup(){
+ if(room)return roomInfo()
  draft=[...ids];difficulty=level;matchup()
 }
 function matchup(){
+ if(onlineDraft)return onlineSetup()
  popup('New match',draft.map((id,i)=>'<button class="pick" id="who'+i+'">'+face(id)+'<span><small>'+(i?'Opponent':'Your character')+'</small>'+names[id]+'</span></button>').join('')+
  '<p>Opponent skill &nbsp; <select id="level"><option>Rookie</option><option>Regular</option><option>Veteran</option></select></p><button class="primary" id="begin">Start new match</button>',!finished)
  $('level').selectedIndex=difficulty
@@ -168,17 +178,18 @@ function matchup(){
  $('begin').onclick=()=>{ids=draft;level=difficulty;start()}
 }
 function select(i){
- popup(i?'Choose opponent':'Choose your character','<input id="find" placeholder="Search 45 characters by name or rank" aria-label="Search characters"><div id="list"></div><button id="back">Back</button>',!finished)
+ popup(i?'Choose opponent':'Choose your character','<input id="find" placeholder="Search characters by name or rank" aria-label="Search characters"><div id="list"></div><button id="back">Back</button>',!finished&&!onlineDraft)
  $('back').onclick=matchup
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  function filter(){
-  $('list').innerHTML=names.map((_,j)=>j).sort((a,b)=>names[a].localeCompare(names[b])).filter(j=>norm(names[j]+' '+ranks[j]).includes(norm($('find').value.trim()))).map(j=>'<button class="pick" data-id="'+j+'">'+face(j)+'<span><small>'+ranks[j]+'</small>'+names[j]+'</span></button>').join('')||'<p>No characters found.</p>'
+  $('list').innerHTML=names.map((_,j)=>j).sort((a,b)=>names[a].localeCompare(names[b])).filter(j=>j!==onlineDraft?.hostId).filter(j=>norm(names[j]+' '+ranks[j]).includes(norm($('find').value.trim()))).map(j=>'<button class="pick" data-id="'+j+'">'+face(j)+'<span><small>'+ranks[j]+'</small>'+names[j]+'</span></button>').join('')||'<p>No characters found.</p>'
   $('list').scrollTop=0
  }
  $('list').onclick=e=>{
   const b=e.target.closest('button')
   if(!b)return
   const id=+b.dataset.id
+  if(onlineDraft&&id===onlineDraft.hostId)return
   if(id===draft[1-i])draft[1-i]=draft[i]
   draft[i]=id;matchup()
  }
@@ -187,4 +198,17 @@ function select(i){
 }
 $('setup').onclick=setup
 $('rules').onclick=()=>popup('How to play','<p>Get closer to <b>20</b> than your opponent without going over. Win three sets to take the match.</p><ol><li>A green card from 1 to 10 is dealt automatically each turn. The starting player alternates each set.</li><li>Play up to one side card per turn. Blue adds, red subtracts, and gold lets you choose the sign. Your four cards must last the entire match.</li><li><b>End turn</b> to draw again on your next turn. <b>Stand</b> to lock your total for this set. At 20 you stand automatically.</li><li>Over 20? Use a side card immediately if you can. Otherwise you lose the set.</li><li>Filling all nine slots at 20 or less wins immediately. Equal totals after both stand score no point.</li></ol><p>Click either portrait to choose characters for a new match.</p>')
-start()
+
+function move(kind,i,value){
+ if(room&&!room.host)return requestMove({kind,i,value})
+ applyMove(0,{kind,i,value})
+}
+function applyMove(seat,{kind,i,value}){
+ if(finished||active!==seat)return
+ const p=players[seat]
+ if(kind==='card'){
+  if(used||!options(p).some(o=>o.i===i&&o.value===value))return
+  play(seat,i,value)
+  if(total(p)===20||p.board.length===9)complete(seat,true)
+ }else if((kind==='stand'||kind==='end')&&total(p)<=20)complete(seat,kind==='stand')
+}

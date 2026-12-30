@@ -102,3 +102,15 @@ footer{flex-direction:column;gap:17px;margin-top:16px}
 dialog{padding:20px}.pick{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#online{border-color:#4eaabe;color:var(--cyan);background:#102a37}
+#network{color:var(--cyan);font-size:14px}
+#url{font-size:14px}
+body.connected #setup{display:none}
+body.connected .identity strong:after{content:''}
+body.connected .set small:before{content:'ONLINE  ·  ';color:var(--cyan)}
+body.away .set small:before{content:'RECONNECTING  ·  ';color:var(--gold)}
+@media(max-width:620px){
+ header{flex-wrap:wrap;height:auto;padding-block:9px;gap:8px;justify-content:center}
+ nav{justify-content:center}
+ nav button,#audio{padding:8px 7px}
+}
