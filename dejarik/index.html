@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perfidious • Dejarik</title>
+<link rel="stylesheet" href="/pazaak/table.css?v=2">
+<link rel="stylesheet" href="/pazaak/faces.css">
+<link rel="stylesheet" href="arena.css"><body>
+<canvas id="sky"></canvas>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<symbol id="crest" viewBox="0 0 64 64">
+<path fill="currentColor" fill-rule="evenodd" d="M32 0 39 32 32 49 25 32ZM32 13 29 32 32 40 35 32ZM4 13 22 24 22 32 2 19ZM60 13 42 24 42 32 62 19ZM1 24 22 37 29 53 10 41ZM63 24 42 37 35 53 54 41ZM14 47 32 56 50 47 32 64Z"/>
+</symbol></svg>
+<header><a href="/" aria-label="Game room" class="brand" style="text-decoration:none"><svg><use href="#crest"/></svg><div>DEJARIK<small>PERFIDIOUS</small></div></a>
+<nav><button id="rules">How to play</button><button id="online">Play a friend</button><button id="setup">New match</button></nav></header>
+
+<main>
+<aside id="left"></aside>
+<section><div id="status" role="status"></div>
+<svg id="arena" viewBox="-330 -330 660 660" aria-label="Dejarik board"></svg>
+<div id="hint"></div><button id="pass" class="gold">End turn</button></section>
+<aside class="enemy" id="right"></aside>
+</main>
+<dialog id="modal" aria-labelledby="title"></dialog>
+<script src="/pazaak/sky.js"></script><script src="lobby.js"></script><script src="board.js"></script><script src="duel.js"></script>
+</body></html>

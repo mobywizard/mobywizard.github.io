@@ -1,0 +1,36 @@
+main{width:min(96%,1350px);display:grid;grid-template-columns:1fr min(53vw,70vh) 1fr;align-items:center;gap:2%;margin:2vh auto}
+section{text-align:center}
+#status{font:600 14px Arial;letter-spacing:2px;color:var(--cyan);text-transform:uppercase}
+#arena{width:100%;display:block;margin:5px auto;filter:drop-shadow(0 8px 20px #01030a);overflow:visible}
+#hint{min-height:35px;text-align:center}
+#pass{padding:9px 24px}
+.enemy{--tone:#ff9681}
+aside{border:1px solid #425568;border-top:2px solid var(--tone);border-radius:9px;background:linear-gradient(150deg,#101f30ee,#050c16ee);padding:7%;min-width:0}
+aside .face{width:65px;margin:0 auto 14px}
+aside h2{margin:6px 0;font:600 19px Arial;color:white;overflow-wrap:anywhere}
+.player{text-align:center;padding-bottom:14px}
+.score{color:var(--gold);font-size:14px;margin-top:10px}
+.unit{width:100%;padding:10px 0;display:flex;align-items:center;gap:8px;background:none;border:none;border-top:1px solid #364456;border-radius:0;text-align:left}
+.unit svg{width:26%;max-width:55px;flex-shrink:0;color:var(--tone)}
+.unit span{display:block;color:#adbdcf;font:12px/1.5 Arial}
+.unit strong{color:var(--tone)}
+.unit.focus{background:#adc8ff17}
+.unit.dead{opacity:.35}
+.space{fill:#0b2034;stroke:#456481;stroke-width:1.7;cursor:pointer;transition:fill .14s}
+.inner{fill:#152c42}
+.space:hover,.space:focus-visible{fill:#2b4860;outline:none;stroke:#fff}
+.core{fill:#57391e;stroke:#ffcd78}
+.move{fill:#156072;stroke:#8bf6ff}
+.attack{fill:#853737;stroke:#ffad91}
+.selected{fill:#526146;stroke:#ffe990;stroke-width:3}
+.piece{pointer-events:none;filter:drop-shadow(0 0 4px currentColor)}
+#arena text,#arena use{pointer-events:none}
+.brand{font-size:22px}
+@media(max-width:980px){
+main{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+section{width:min(95vw,64vh);order:-1}
+aside{width:48%;padding:10px}
+.player{padding-bottom:5px}.player .face{float:left;width:39px;margin:6px}.player h2{font-size:14px}.score{font-size:12px;margin:0}
+.unit{padding:5px;gap:4px;font-size:13px}.unit svg{width:36px}.unit span{font-size:11px}
+#hint{min-height:25px}.brand{font-size:16px}
+}
