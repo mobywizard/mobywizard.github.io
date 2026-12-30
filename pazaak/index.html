@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perfidious • Pazaak</title>
+<link rel="stylesheet" href="table.css">
+<link rel="stylesheet" href="faces.css">
+<body>
+<canvas id="sky"></canvas>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<symbol id="crest" viewBox="0 0 64 64">
+<path fill="currentColor" fill-rule="evenodd" d="M32 0 39 32 32 49 25 32ZM32 13 29 32 32 40 35 32ZM4 13 22 24 22 32 2 19ZM60 13 42 24 42 32 62 19ZM1 24 22 37 29 53 10 41ZM63 24 42 37 35 53 54 41ZM14 47 32 56 50 47 32 64Z"/>
+</symbol></svg>
+<header><div class="brand"><svg><use href="#crest"/></svg><div>PAZAAK<small>PERFIDIOUS</small></div></div>
+<nav><button id="audio" aria-label="Toggle sound" title="Toggle sound"></button><button id="rules">How to play</button><button id="setup">New match</button></nav></header>
+<main>
+<div class="set"><span id="set"></span><small>FIRST TO THREE</small></div>
+<section id="table">
+<div class="lane rival" id="rival"></div>
+<div class="divide"><i></i><b id="turn" role="status"></b><i></i></div>
+<div class="lane" id="you"></div>
+</section>
+<footer><div><div class="label">SIDE HAND <span id="count"></span></div><div id="hand"></div></div>
+<div class="controls"><div id="hint"></div><div class="actions"><button id="stand">Stand</button><button id="end">End turn <span>›</span></button></div></div></footer>
+</main>
+<dialog id="modal" aria-labelledby="title"></dialog>
+<script src="sky.js"></script><script src="game.js"></script>
+</body></html>

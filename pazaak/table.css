@@ -1,0 +1,104 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#eac484;--cyan:#64e6ff;--line:#3a4c5d;--tone:var(--cyan);font:16px Arial,sans-serif;color:#f0f5fc;background:#050a12}
+body{margin:0;min-height:100svh;background:linear-gradient(#05091350,transparent 35%,#04081544)}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+header,nav,.brand,.actions,.lane,.divide,footer,#hand,.identity,.deck,.pick{display:flex;align-items:center}
+header{justify-content:space-between;padding:0 4%;height:clamp(66px,10vh,98px);background:#050913ad;border-bottom:1px solid #354050}
+.brand{color:var(--gold);font:bold 25px/1 Arial;letter-spacing:5px;gap:12px}
+.brand small,.set small{display:block;font:10px Arial;letter-spacing:4px;margin-top:6px}
+.brand svg{width:46px;height:46px}
+nav{gap:12px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:#0a131f;border-radius:5px;padding:12px 19px}
+button{cursor:pointer;font-size:14px;font-weight:600;transition:.16s}
+button:hover:enabled,button:focus-visible{border-color:var(--gold);color:var(--gold);filter:brightness(1.2)}
+button:disabled{cursor:default;opacity:.46}
+#setup,#stand,.gold{color:var(--gold);border-color:#a88a58}
+#audio{padding:9px;border:0;background:none}
+#audio svg{width:22px;display:block}
+main{width:min(1150px,93%);margin:auto;padding-bottom:22px}
+.set{text-align:center;margin:clamp(15px,3.8vh,50px) 0;color:var(--gold);text-shadow:0 2px 6px black}
+#set{font:600 23px Arial;letter-spacing:5px;display:flex;justify-content:center;align-items:center;gap:18px}
+#set:before,#set:after{content:'';width:115px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+#set:after{transform:rotate(180deg)}
+.set small{color:#b3c0ce;letter-spacing:3px}
+#table{position:relative;background:linear-gradient(115deg,#566577,#172433 28%,#495261 60%,#213241);padding:2px;clip-path:polygon(24px 0,calc(100% - 24px) 0,100% 24px,100% calc(100% - 24px),calc(100% - 24px) 100%,24px 100%,0 calc(100% - 24px),0 24px)}
+.lane{gap:2%;padding:clamp(15px,3vh,35px) 2.3%;background:radial-gradient(ellipse at 15% 100%,#103444bb,transparent 70%),repeating-linear-gradient(120deg,#ffffff03 0 1px,transparent 1px 6px),#0a1421;box-shadow:inset 0 -2px 0 #4acfe990,inset 0 0 25px #0008}
+.rival{--tone:#ff8379;background:radial-gradient(ellipse at 15% 0,#421d2b99,transparent 70%),repeating-linear-gradient(120deg,#ffffff03 0 1px,transparent 1px 6px),#101320;box-shadow:inset 0 2px 0 #f4756990,inset 0 0 25px #0008}
+.identity{padding:0;border:0;background:none;width:17%;flex-direction:column;gap:7px;font-size:16px}
+.identity strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.identity strong:after{content:' ⇄';color:var(--tone);font-weight:400}
+.face{display:grid;place-items:center;flex-shrink:0;width:clamp(60px,9vh,96px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #09121b,0 0 0 4px var(--tone),0 0 22px color-mix(in srgb,var(--tone) 22%,transparent);background-size:700% 600%;background-color:#1d3142;font-size:1.3em}
+small,.label,#turn,.total span{font:600 10px Arial;letter-spacing:2px;text-transform:uppercase;color:var(--tone)}
+.wins{display:flex;gap:9px;margin:3px}
+.wins i{width:10px;height:10px;border:1px solid #89919e;transform:rotate(45deg)}
+.wins .lit{background:var(--gold);box-shadow:0 0 7px var(--gold);border-color:#fff}
+.deck{flex:1;gap:1%;min-width:0}
+.slot,.card{aspect-ratio: .684;border:1px solid #405062;border-radius:6px;background:#040c17a6;position:relative;display:grid;place-items:center;min-width:0;padding:0;flex:1}
+.slot:before{content:'';border:1px solid #394655;transform:rotate(45deg);width:14%;aspect-ratio:1}
+.total{text-align:center;width:9%;color:var(--tone)}
+.total b{font:normal clamp(36px,4.6vw,64px)/1.2 'Trebuchet MS',Arial;display:block;text-shadow:0 0 22px currentColor}
+.total span{color:#b4c0cf}
+.divide{background:#070e18;height:40px;justify-content:center;gap:20px;border-block:1px solid #314152}
+.divide i{height:1px;width:31%;background:linear-gradient(90deg,transparent,#587489)}
+.divide i:last-child{transform:rotate(180deg)}
+#turn{font-size:12px;white-space:nowrap;letter-spacing:3px}
+#turn:before{content:'◆';margin-right:10px}
+footer{justify-content:space-between;padding:0 4%;margin-top:clamp(18px,3.5vh,45px)}
+.label{color:#cbd7e4;font-size:11px;margin-bottom:12px}
+#count{color:var(--gold);margin-left:6px}
+#hand{gap:12px;width:min(39vw,395px,48vh)}
+.card{--ink:#8bffd1;--fill:#125744;container-type:inline-size;isolation:isolate;color:var(--ink);border-color:var(--ink);background:linear-gradient(135deg,#ffffff25,transparent 44%),repeating-linear-gradient(45deg,transparent 0 3px,#ffffff08 3px 4px),linear-gradient(var(--fill),#091522 56%,var(--fill));box-shadow:inset 0 0 0 3px #07121b,0 3px 8px #0007}
+.card:before,.card:after{content:'';position:absolute;inset:5px;border:1px solid currentColor;opacity:.65;clip-path:polygon(0 0,100% 0,100% 24%,0 76%,0 100%,100% 100%,100% 76%,0 24%)}
+.card:after{transform:scaleX(-1)}
+.card b{font:600 48cqw/1 'Trebuchet MS',Arial;letter-spacing:-2px;text-shadow:0 0 12px var(--fill)}
+.card svg{position:absolute;width:22%;bottom:9%;left:39%}
+.card em{position:absolute;top:10%;left:35%;width:30%;height:5%;background:repeating-linear-gradient(90deg,currentColor 0 19%,transparent 19% 27%);transform:skew(-22deg)}
+.plus{--ink:#88dcff;--fill:#155da7}
+.minus{--ink:#ffa49a;--fill:#9e2935}
+.flip{--ink:#ffe1a4;--fill:#926229}
+button.card:hover:enabled{transform:translateY(-6px);color:var(--ink)}
+button.chosen{transform:translateY(-6px);outline:2px solid white}
+.controls{text-align:center;width:43%}
+#hint{color:#c5d2e0;font-size:14px;min-height:2em}
+.actions{gap:14px}
+.actions button,.primary{flex:1;font-size:15px;padding:17px 5px;letter-spacing:1px;text-transform:uppercase}
+#end,.primary{background:linear-gradient(110deg,#ffdda0,#d6aa64);color:#1d170e;border-color:#ffe3b2}
+#end span{margin-left:10px}
+dialog{background:linear-gradient(135deg,#142434,#070f1d);color:white;border:1px solid #536c80;border-radius:12px;width:min(94%,610px);padding:26px;max-height:92svh}
+dialog::backdrop{background:#020710cc;backdrop-filter:blur(6px)}
+h2{margin:0 30px 20px 0;font-size:24px;color:var(--gold)}
+p,li{line-height:1.55;color:#cfdae6}
+li{margin:10px 0}
+.close{position:absolute;top:12px;right:12px;border:0;background:none;font-size:21px;padding:7px 12px}
+.pick{width:100%;text-align:left;gap:16px;margin:10px 0}
+.pick .face{width:49px}
+.pick small{display:block;margin-bottom:5px}
+.pick:after{content:'›';margin-left:auto;font-size:22px}
+#list{max-height:53svh;overflow:auto;padding:0 6px}
+input{width:100%;margin-bottom:10px}
+.primary{width:100%;margin-top:15px}
+#modal .actions{margin-top:14px}
+.dealt{animation:deal .28s ease-out}
+@keyframes deal{from{transform:translateY(-10px) rotateY(80deg);opacity:.2}}
+@media(max-width:850px){
+.lane{flex-wrap:wrap;justify-content:space-between;gap:12px;padding:15px 4%}
+.identity{width:auto;flex-direction:row;gap:12px;font-size:14px;max-width:77%}
+.identity .face{width:42px}.identity small{display:none}
+.total{width:auto;display:flex;align-items:center;gap:7px}.total b{font-size:30px}
+.deck{order:3;flex-basis:100%}.wins{gap:6px}.wins i{width:7px;height:7px}
+.divide{height:30px}.divide i{width:20%}
+footer{padding:0}.controls{width:49%}
+}
+@media(max-width:620px){
+header{padding:0 3%}.brand{font-size:16px;gap:4px;letter-spacing:2px}.brand svg{width:28px;height:32px}.brand small{font-size:7px;letter-spacing:2px}
+nav{gap:4px}nav button,#audio{font-size:12px;padding:9px 6px}
+.set{margin:16px 0}#set{font-size:18px}.set small{font-size:9px}
+footer{flex-direction:column;gap:17px;margin-top:16px}
+#hand{width:min(83vw,39vh);gap:9px}.label{text-align:center;margin-bottom:9px}
+.controls{width:100%}.actions button{padding:14px 0;font-size:13px}#hint{font-size:13px}
+.total span{font-size:8px;letter-spacing:1px}
+.deck .card:before,.deck .card:after{inset:2px}.deck .card{box-shadow:none;border-radius:3px}
+.card b{letter-spacing:-1px}.lane{gap:10px}.identity .face{width:35px}.identity{font-size:13px;gap:9px}
+dialog{padding:20px}.pick{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
