@@ -13,19 +13,35 @@ function loadPeer(){
     document.head.append(s)
   })
 }
-function finishRoom(message) {
-  const r=room
+function dispose(r){
+  if(!r||r!==room)return
   room=null
-  clearTimeout(r?.timeout)
-  clearTimeout(r?.fallback)
-  r?.stopRelay?.()
-  r?.peer?.destroy()
+  clearTimeout(r.timeout)
+  clearTimeout(r.fallback)
+  clearTimeout(turnTimer)
+  r.stopRelay?.()
+  r.peer?.destroy()
+}
+function returnSolo(reset){
   if(location.hash)history.replaceState(null,'',location.pathname+location.search)
   modal.close()
-  if(r?.playing) solo()
-  else if(r) tick()
-  if(message)panel('Room closed','<p>'+message+'</p><button class="action" id="back">Back to table</button>')
-  if($('back'))$('back').onclick=()=>modal.close()
+  if(reset)solo()
+  else tick()
+}
+function finishRoom(message){
+  const r=room
+  if(!r)return
+  dispose(r)
+  if(!message)return returnSolo(r.playing)
+  // The private table is gone. Do not expose a playable solo game as a
+  // successful connection, or discard the invite before an explicit exit.
+  const retry=!r.playing&&!r.full
+  panel(r.playing?'Disconnected':r.full?'Table unavailable':'Connection failed',
+    '<p id="reason"></p>'+(retry?'<button id="retry" class="action">Retry</button>':'')+
+    '<div class="options"><button class="minor" id="back">Play solo</button></div>',true)
+  $('reason').textContent=message
+  if(retry)$('retry').onclick=()=>connectRoom(r.target,r.name,r.fill,r.stake)
+  $('back').onclick=()=>returnSolo(r.playing)
 }
 function confirmLeave(){
   panel(room.host?'End room?':'Leave room?',room.host?'<p>This closes the table for everyone.</p>':'<p>A bot takes your seat for the rest of the game.</p>')
@@ -33,75 +49,113 @@ function confirmLeave(){
   $('quit').onclick=()=>finishRoom()
 }
 function setupRoom(id){
-  if(room) return confirmLeave()
+  if(room)return confirmLeave()
   panel(id?'Join table':'Play with friends',
     '<label class="line">Your name<input type="text" id="nickname" autocomplete="off" maxlength="8" placeholder="'+(id?'Guest':'Host')+'"></label>'+
     (id?'':blindSelect()+'<label><input type="checkbox" id="fill"> Fill open seats with bots</label>')+
-    '<p>2–4 players · Play chips only. Share the link with friends you trust. The host deals and must keep the tab open. If direct play fails, the game tries an encrypted relay.</p><button class="action" id="connect">'+(id?'Join table':'Create room')+'</button>')
+    '<p>2–4 players · Play chips only. Share the link with friends you trust. The host must keep this tab open for the whole game.</p><button class="action" id="connect">'+(id?'Join table':'Create room')+'</button>')
   $('connect').onclick=()=>connectRoom(id,safeName($('nickname').value)||(id?'Guest':'Host'),$('fill')?.checked,Number($('stakes')?.value))
 }
-function waiting(message) {
+function waiting(message){
   panel('Private table','<p id="notice">'+message+'</p><button class="minor" id="cancel">Cancel</button>',true)
   $('cancel').onclick=()=>finishRoom()
 }
-async function connectRoom(id,name,fill,stake) {
-  clearTimeout(turnTimer)
-  const r=room={host:!id,seats:[null],names:[name],playing:false}
-  waiting(id?'Connecting to the host...':'Creating your invite...')
-  const fail=()=>{if(room===r&&!r.playing)finishRoom('Could not connect. Check your network and make sure the host is still in the lobby.')}
-  r.timeout=setTimeout(fail,30000)
-  try {
-    r.identity=await identity()
-    await loadPeer()
-    if(room!==r)return
-    const peer=r.peer=new Peer('dw-'+crypto.randomUUID(),{secure:true})
-    peer.on('error',err=>{
-      if(room!==r)return
-      if(!r.ready||(!r.host&&!hostKey&&!r.playing))fail()
-      else if(err.type==='network'||err.type==='socket-error') {
-        if(!r.playing)finishRoom('The connection service is offline. Create a new table to try again.')
-      }
-    })
-    peer.on('open',ownId=>{
-      if(room!==r||r.ready)return
+function hostLobby(r){
+  clearTimeout(r.timeout)
+  panel('Private table','<p>Keep this tab open. Copy the invite and wait for everyone’s name before dealing.</p><input aria-label="Invite link" type="text" readonly id="url"><div class="options"><button class="minor" id="copy">Copy link</button><button class="minor" id="cancel">Cancel</button></div><p id="players"></p><p id="backup"></p><p>Blinds '+r.stake+' / '+r.stake*2+(r.fill?' · Bots fill open seats':' · Friends only')+'</p><button id="start" class="action" disabled>Waiting for friends</button>',true)
+  $('url').value=roomUrl(r.id)
+  $('copy').onclick=async()=>{
+    $('url').select()
+    try{await navigator.clipboard.writeText($('url').value);$('copy').textContent='Copied!'}
+    catch{if($('copy'))$('copy').textContent='Select & copy'}
+  }
+  $('cancel').onclick=()=>finishRoom()
+  $('start').onclick=()=>{
+    if(room!==r||r.names.length<2)return
+    r.playing=true
+    small=r.stake
+    if(r.fill)while(r.names.length<4)r.names.push(uniqueName(bots[r.names.length],r.names))
+    modal.close()
+    dealNext(true)
+  }
+  lobby(r)
+}
+function routeStatus(r,route,status){
+  if(room!==r||r.playing||r.admitted)return
+  r.routes[route]=status
+  const {direct,backup}=r.routes
+  const live=direct==='ready'||backup==='ready'
+  if(!live&&direct==='failed'&&backup==='failed'){
+    finishRoom('Neither connection method is available. Check your network and retry.')
+    return
+  }
+  if(r.host){
+    if(live&&!r.ready){
       r.ready=true
-      if(id) {
-        joinHost(r,id,name)
-        if(hostKey)r.fallback=setTimeout(()=>{
-          if(room!==r||r.admitted)return
-          const direct=r.link
-          r.link=null
-          direct?.close()
-          waiting('Trying the backup connection...')
-          relay(r,id,name,hostKey).catch(fail)
-        },5500)
-        return
+      hostLobby(r)
+    }
+    if(r.ready)$('backup').textContent=direct==='ready'&&backup==='ready'?'Direct and relay connections ready':
+      backup==='ready'?'Encrypted relay ready':direct==='ready'?'Direct connection ready':'Reconnecting...'
+  }else if(!r.link){
+    $('notice').textContent=backup==='ready'?'Relay connected. Waiting for the host to respond...':
+      direct==='failed'?'Trying the encrypted relay...':'Connecting to the host...'
+  }
+}
+async function connectRoom(id,name,fill,stake){
+  if(room)return
+  clearTimeout(turnTimer)
+  const r=room={host:!id,target:id,name,fill,stake,seats:[null],names:[name],playing:false,
+    routes:{direct:'pending',backup:'pending'}}
+  waiting(id?'Connecting to the host...':'Creating your invite...')
+  r.timeout=setTimeout(()=>{
+    if(room!==r||r.admitted||r.playing||r.ready)return
+    const msg=r.host?'Could not open a room. Check your connection and retry.':
+      r.routes.backup==='ready'?'The host did not respond. Make sure their original lobby is still open. If they restarted it, ask for the new link.':
+      'Could not reach the host. Check your connection and ask the host to keep the original lobby open.'
+    finishRoom(msg)
+  },30000)
+  try {
+    r.id=id||'dw-'+crypto.randomUUID()
+    r.identity=await identity()
+  }catch{
+    if(room===r)finishRoom('This browser could not set up a private connection. Open the link in a current browser over HTTPS.')
+    return
+  }
+  if(room!==r)return
+  // The room ID is local. Neither transport depends on the other opening.
+  r.startBackup=()=>{
+    if(room!==r||r.admitted||r.backupStarted)return
+    r.backupStarted=true
+    if(!r.host&&!hostKey)return routeStatus(r,'backup','failed')
+    relay(r,r.id,name,r.host?r.identity.pub:hostKey).catch(()=>routeStatus(r,'backup','failed'))
+  }
+  if(r.host)r.startBackup()
+  else r.fallback=setTimeout(r.startBackup,1500)
+  const directFailed=()=>{
+    if(room!==r||r.admitted||r.playing)return
+    routeStatus(r,'direct','failed')
+    r.startBackup()
+  }
+  try{
+    await loadPeer()
+    if(room!==r||r.admitted)return
+    const peer=r.peer=new Peer(r.host?r.id:'dw-'+crypto.randomUUID(),{secure:true})
+    peer.on('error',err=>{
+      if(!r.host||!r.ready||['network','socket-error','socket-closed','server-error','unavailable-id'].includes(err.type))directFailed()
+    })
+    peer.on('open',()=>{
+      if(room!==r||r.admitted)return
+      routeStatus(r,'direct','ready')
+      if(!r.host){
+        try{attachHost(r,peer.connect(id,{reliable:true,metadata:{name,confirm:true}}))}
+        catch{directFailed()}
       }
-      relay(r,ownId,name,r.identity.pub).catch(()=>{if(room===r&&$('backup'))$('backup').textContent='Direct connections only'})
-      clearTimeout(r.timeout)
-      panel('Private table','<p>Share your invite link before dealing.</p><input aria-label="Invite link" type="text" readonly id="url"><div class="options"><button class="minor" id="copy">Copy link</button><button class="minor" id="cancel">Cancel</button></div><p id="players"></p><p id="backup">Preparing backup connection...</p><p>Blinds '+stake+' / '+stake*2+(fill?' · Bots fill open seats':' · Friends only')+'</p><button id="start" class="action" disabled>Waiting for friends</button>',true)
-      $('url').value=roomUrl(ownId)
-      $('copy').onclick=async()=>{
-        $('url').select()
-        try{await navigator.clipboard.writeText($('url').value);$('copy').textContent='Copied!'}
-        catch{if($('copy'))$('copy').textContent='Select & copy'}
-      }
-      $('cancel').onclick=()=>finishRoom()
-      $('start').onclick=()=>{
-        if(r.names.length<2)return
-        r.playing=true
-        small=stake
-        if(fill)while(r.names.length<4)r.names.push(uniqueName(bots[r.names.length],r.names))
-        modal.close()
-        dealNext(true)
-      }
-      lobby(r)
     })
     peer.on('connection',c=>{
       if(!r.host||room!==r){c.close();return}
       acceptGuest(r,c)
     })
-  }catch{fail()}
+  }catch{directFailed()}
 }
 function uniqueName(base,used){
   let name=base
@@ -116,21 +170,31 @@ function lobby(r){
   for(const c of r.seats)if(c?.open)c.send({lobby:list})
 }
 function acceptGuest(r,c){
-  c.on('open',()=>{
-    if(room!==r||!c.open)return
+  // A racing connection must not occupy a second seat or enable Deal.
+  const seat=()=>{
+    if(room!==r||!c.open||r.seats.includes(c))return
     if(r.playing||r.names.length>=4){
-      c.send({full:true})
+      c.send({full:true,started:r.playing})
       setTimeout(()=>c.close(),800)
       return
     }
     r.names.push(uniqueName(safeName(c.metadata?.name||'')||'Guest',r.names))
     r.seats.push(c)
     lobby(r)
+  }
+  c.on('open',()=>{
+    if(room!==r||!c.open)return
+    if(c.metadata?.confirm)c.send({offer:true})
+    else seat()
   })
   c.on('data',m=>{
-    if(room!==r||!r.playing||!m||m.hand!==game.hand||m.step!==game.log.length)return
+    if(room!==r||!m)return
     const i=r.seats.indexOf(c)
-    if(i>0&&Poker.act(game,i,m.type,m.arg))tick()
+    if(i<1){if(m.join)seat();return}
+    if(!r.playing){if(m.join||m.sync)lobby(r);return}
+    if(m.sync||m.hand!==game.hand||m.step!==game.log.length){c.send(snapshot(game,i));return}
+    if(Poker.act(game,i,m.type,m.arg))tick()
+    else c.send(snapshot(game,i))
   })
   const departed=()=>{
     if(room!==r)return
@@ -171,27 +235,54 @@ function validView(g,i){
     Array.isArray(g.log)&&g.log.every(line=>typeof line==='string'&&!/[<>]/.test(line))&&
     Array.isArray(g.winners)&&g.winners.every(w=>num(w.i)&&w.i<g.players.length&&num(w.amount))
 }
-function joinHost(r,id,name){
-  attachHost(r,r.peer.connect(id,{reliable:true,metadata:{name}}))
-}
+// Only a host reply can select a transport. Seeing the signaling service
+// or the relay come online is not proof that the other player is there.
 function attachHost(r,link){
-  r.link=link
-  const lost=()=>{if(room===r&&r.link===link)finishRoom('The host disconnected or ended the game.')}
+  if(room!==r||r.admitted){link.close();return}
+  const transport=link.relay?'backup':'direct'
+  r[transport]=link
+  const lost=()=>{
+    if(room!==r||r[transport]!==link)return
+    r[transport]=null
+    if(r.link===link){
+      if(r.admitted)return finishRoom('Lost contact with the host. The room needs the original host tab to stay open.')
+      r.link=null
+    }
+    if(r.admitted)return
+    routeStatus(r,transport,'failed')
+    if(!link.relay)r.startBackup()
+    const other=link.relay?r.direct:r.backup
+    if(other?.open&&other.offered&&!r.link){r.link=other;other.send({join:true})}
+  }
   link.on('close',lost)
   link.on('error',lost)
   link.on('data',m=>{
-    if(room!==r||r.link!==link||!m)return
-    r.admitted=true
-    clearTimeout(r.fallback)
-    if(m.full)return finishRoom('This table is full or already playing.')
-    if(m.lobby&&!r.playing){
-      clearTimeout(r.timeout)
-      $('notice').textContent='Waiting for the host to deal. Players · '+m.lobby
+    if(room!==r||r[transport]!==link||!m)return
+    if(m.offer){
+      link.offered=true
+      if(!r.link)r.link=link
+      if(r.link===link&&!r.admitted)link.send({join:true})
       return
     }
-    if(!validView(m.game,m.seat))return
-    if(!r.playing){
+    if(r.link&&r.link!==link)return
+    if(m.full){
+      r.full=true
+      return finishRoom(m.started?'The host has already dealt. Ask for a new room link.':'This table already has four players.')
+    }
+    if(!m.lobby&&!validView(m.game,m.seat))return
+    if(!r.admitted){
+      r.link=link
+      r.admitted=true
+      clearTimeout(r.fallback)
       clearTimeout(r.timeout)
+      if(link.relay)r.peer?.destroy()
+      else r.stopRelay?.()
+    }
+    if(m.lobby){
+      if(!r.playing)$('notice').textContent='Joined · '+m.lobby+'. Waiting for the host to deal.'
+      return
+    }
+    if(!r.playing){
       archive=[]
       r.playing=true
       modal.close()

@@ -26,7 +26,7 @@ main{display:grid;place-items:center;min-height:calc(100svh - 80px)}
 #game{position:relative;width:min(98vw,148svh - 114px,1340px);min-width:690px;aspect-ratio:1100/740;container-type:inline-size}
 #game>div,#rail,.seat{position:absolute}
 #rail{top:13%;left:3%;width:94%;height:62%;filter:drop-shadow(0 1.3cqw 0 #100c1ccc) drop-shadow(0 1.5cqw 1.5cqw #0b061afa)}
-.meta{top:3.7%;left:5%;gap:1.8cqw;font-size:1.68cqw;color:#ddc6e6;text-shadow:0 2px #151024}
+.meta{top:3.7%;left:4%;gap:1.45cqw;font-size:1.6cqw;color:#ddc6e6;text-shadow:0 2px #151024}
 .meta span{gap:.65cqw}
 .meta strong{font-weight:normal;color:var(--cream)}
 #seats{inset:0;pointer-events:none}
@@ -120,7 +120,7 @@ ul{margin:0;padding:0 0 0 18px}
   #friends span{display:none}#friends svg{width:5.3vw}
   #game{aspect-ratio:390/695;min-width:0;width:min(100vw,56svh)}
   main{min-height:calc(100svh - 60px);overflow:hidden}
-  .meta{font-size:3.6cqw;top:1%;left:0;width:100%;justify-content:center;gap:6cqw}
+  .meta{font-size:3.4cqw;top:1%;left:0;width:100%;justify-content:center;gap:4cqw}
   #rail{top:16%;left:-13%;width:126%;height:54%}
   .seat{gap:2.5cqw;width:33%}
   .s1,.s3{top:25%}.s1{left:18%}.s3{left:82%}.s2{top:7%}

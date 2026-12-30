@@ -100,6 +100,8 @@ function seat(i,pos){
 }
 function render(){
   const g=game, p=g.players[me], turn=g.turn===me,end=g.phase==='end'
+  $('mode').textContent=room?.playing?(room.host?'Hosting':'Private'):'Solo'
+  $('mode').style.color=room?.playing?'var(--mint)':'#ddc6e6'
   $('handNo').innerHTML='Hand <strong>#'+String(g.hand).padStart(2,'0')+'</strong>'
   $('blinds').innerHTML='Blinds <strong>'+g.small+' / '+g.big+'</strong>'
   const count=g.players.length
