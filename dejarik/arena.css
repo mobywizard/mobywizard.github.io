@@ -7,7 +7,7 @@ section{text-align:center}
 .enemy{--tone:#ff9681}
 aside{border:1px solid #425568;border-top:2px solid var(--tone);border-radius:9px;background:linear-gradient(150deg,#101f30ee,#050c16ee);padding:7%;min-width:0}
 aside .face{width:65px;margin:0 auto 14px}
-aside h2{margin:6px 0;font:600 19px Arial;color:white;overflow-wrap:anywhere}
+aside .name{display:block;margin:6px 0;font:600 19px Arial;color:white;overflow-wrap:anywhere}
 .player{text-align:center;padding-bottom:14px}
 .score{color:var(--gold);font-size:14px;margin-top:10px}
 .unit{width:100%;padding:10px 0;display:flex;align-items:center;gap:8px;background:none;border:none;border-top:1px solid #364456;border-radius:0;text-align:left}
@@ -30,7 +30,12 @@ aside h2{margin:6px 0;font:600 19px Arial;color:white;overflow-wrap:anywhere}
 main{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
 section{width:min(95vw,64vh);order:-1}
 aside{width:48%;padding:10px}
-.player{padding-bottom:5px}.player .face{float:left;width:39px;margin:6px}.player h2{font-size:14px}.score{font-size:12px;margin:0}
+.player{padding-bottom:5px}.player .face{float:left;width:39px;margin:6px}.player .name{font-size:14px}.score{font-size:12px;margin:0}
 .unit{padding:5px;gap:4px;font-size:13px}.unit svg{width:36px}.unit span{font-size:11px}
 #hint{min-height:25px}.brand{font-size:16px}
 }
+
+#switchPlayer{display:block;width:100%;padding:5px 0;background:none;border:1px solid transparent}
+#switchPlayer:hover,#switchPlayer:focus-visible{border-color:var(--cyan);background:#64e6ff0c}
+.switchLabel{display:block;color:var(--cyan);font:600 13px Arial}
+@media(max-width:980px){.switchLabel{font-size:11px;clear:both}.player .name{font-size:14px}}

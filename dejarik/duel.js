@@ -103,7 +103,8 @@ function onlineSetup(){
 function clearHash(){if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 function inviteScreen(secret,hostId){
  onlineDraft={secret,hostId}
- draft=[ids[0]===hostId?ids[1]:ids[0],ids[1]]
+ const me=players?.[seat]?.id??ids[0]
+ draft=[me===hostId?(me===12?37:12):me,ids[1]]
  onlineSetup()
 }
 $('online').onclick=()=>room?roomInfo():inviteScreen()
@@ -112,7 +113,7 @@ function openRoom(){
  onlineDraft=null
  clearTimeout(timer)
  const r=room={host:!secret,hostId:secret?hostId:draft[0],id:draft[0],secret:secret||randomKey(),
-  tab:crypto.randomUUID(),cleanup:[],playing:false,rev:0,last:Date.now(),opened:Date.now(),ready:[false,false]}
+  tab:crypto.randomUUID(),cleanup:[],playing:false,profileSeq:0,profileVersion:0,ack:0,rev:0,last:Date.now(),opened:Date.now(),ready:[false,false]}
  r.link=location.href.split('#')[0]+'#arena='+r.secret+'.'+r.hostId
  waiting(r)
  transport(r).catch(()=>{if(room===r)leave('Could not set up the room. Use a current browser with HTTPS.')})
@@ -179,13 +180,16 @@ function sync(r){
  if(!r.playing){
   if(!r.host)r.send({kind:'join',id:r.id})
  }else if(r.host)broadcastState(false)
- else r.send(r.pending||{kind:'ping',to:r.remote})
+ else {
+  if(r.profileRequest)r.send(r.profileRequest)
+  r.send(r.pending||{kind:'ping',to:r.remote})
+ }
 }
 
 function broadcastState(advance=true){
  const r=room
  if(advance)r.rev++
- r.send({kind:'state',to:r.remote,rev:r.rev,game})
+ r.send({kind:'state',to:r.remote,rev:r.rev,game,profiles:players.map(p=>p.id),version:r.profileVersion,ack:r.ack})
 }
 function requestMove(action){
  const r=room
@@ -209,6 +213,17 @@ function receiveRoom(r,m){
  if(m.kind==='bye'&&(r.playing||!r.host))return leave('Your opponent left the room.')
  r.last=Date.now()
  if(r.host){
+  // Character updates never consume a move or invalidate an in-flight turn.
+  if(r.playing&&m.kind==='character'&&validId(m.id)&&Number.isSafeInteger(m.seq)&&m.seq>r.ack){
+   r.ack=m.seq
+   if(!finished&&m.id!==players[0].id){
+    players[1].id=ids[1]=m.id
+    render()
+   }
+   r.profileVersion++
+   broadcastState(false)
+   return
+  }
   if(r.playing&&m.kind==='move'&&m.rev===r.rev&&m.action){
 
    if(m.action.ready&&finished)readyUp(1)
@@ -216,15 +231,23 @@ function receiveRoom(r,m){
   }
   return
  }
- if(m.kind!=='state'||!Number.isSafeInteger(m.rev)||m.rev<=r.rev)return
+ if(m.kind!=='state'||!Number.isSafeInteger(m.rev)||m.rev<r.rev)return
  const g=m.game
- if(!g||!Array.isArray(g.units)||g.units.length!==8||!g.units.every((u,i)=>u.team===(i>>2)&&cells.includes(u.pos)&&Number.isInteger(u.hp)&&u.hp>=0&&u.hp<=beasts[i%4].life))return
+ if(!g||!Array.isArray(g.units)||g.units.length!==8||!g.units.every((u,i)=>u.team===(i>>2)&&cells.includes(u.pos)&&Number.isInteger(u.hp)&&u.hp>=0&&u.hp<=pieces[i%4].life))return
  if(![0,1].includes(g.turn)||![null,0,1].includes(g.winner)||!Array.isArray(g.points)||g.points.length!==2||!g.points.every(Number.isInteger))return
  if(!r.playing){
   r.remote=m.from;connected(r)
   players=[{id:r.hostId},{id:r.id}]
   seat=1
  }
+ if(Number.isSafeInteger(m.version)&&m.version>=r.profileVersion&&Array.isArray(m.profiles)&&m.profiles.length===2&&m.profiles.every(validId)){
+  const changed=m.version>r.profileVersion
+  r.profileVersion=m.version
+  players.forEach((p,i)=>p.id=m.profiles[i])
+  if(r.profileRequest&&m.ack>=r.profileRequest.seq)r.profileRequest=null
+  if(changed&&m.rev===r.rev)render()
+ }
+ if(m.rev===r.rev)return
  r.rev=m.rev;r.pending=null
  if(finished&&g.winner===null)modal.close()
  game=g;selected=inspected=-1;paint()

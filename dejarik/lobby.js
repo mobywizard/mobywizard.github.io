@@ -24,18 +24,23 @@ function matchup(){
  $('who0').onclick=()=>select(0);$('who1').onclick=()=>select(1)
  $('begin').onclick=()=>{ids=draft;start()}
 }
-function select(i){
+function select(i,live=false){
  popup(i?'Choose opponent':'Choose your character','<input id="find" placeholder="Search characters by name or rank" aria-label="Search characters"><div id="list"></div><button id="back">Back</button>',!finished&&!onlineDraft)
- $('back').onclick=matchup
+ $('back').onclick=live?()=>modal.close():matchup
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  function filter(){
-  $('list').innerHTML=names.map((_,j)=>j).sort((a,b)=>names[a].localeCompare(names[b])).filter(j=>j!==onlineDraft?.hostId).filter(j=>norm(names[j]+' '+ranks[j]).includes(norm($('find').value.trim()))).map(j=>'<button class="pick" data-id="'+j+'">'+face(j)+'<span><small>'+ranks[j]+'</small>'+names[j]+'</span></button>').join('')||'<p>No characters found.</p>'
+  $('list').innerHTML=names.map((_,j)=>j).sort((a,b)=>names[a].localeCompare(names[b])).filter(j=>j!==(live?players[1-seat].id:onlineDraft?.hostId)).filter(j=>norm(names[j]+' '+ranks[j]).includes(norm($('find').value.trim()))).map(j=>'<button class="pick" data-id="'+j+'">'+face(j)+'<span><small>'+ranks[j]+'</small>'+names[j]+'</span></button>').join('')||'<p>No characters found.</p>'
   $('list').scrollTop=0
  }
  $('list').onclick=e=>{
   const b=e.target.closest('button')
   if(!b)return
   const id=+b.dataset.id
+  if(live){
+   if(id===players[1-seat].id)return filter()
+   modal.close()
+   return changeCharacter(id)
+  }
   if(onlineDraft&&id===onlineDraft.hostId)return
   if(id===draft[1-i])draft[1-i]=draft[i]
   draft[i]=id;matchup()
@@ -44,3 +49,15 @@ function select(i){
  if(innerWidth>620)$('find').focus()
 }
 $('setup').onclick=setup
+
+function changeCharacter(id){
+ if(finished||!validId(id)||id===players[1-seat].id||id===players[seat].id)return
+ if(room&&!room.host){
+  room.profileRequest={kind:'character',to:room.remote,id,seq:++room.profileSeq}
+  room.send(room.profileRequest)
+  return
+ }
+ players[0].id=ids[0]=id
+ if(room){room.profileVersion++;broadcastState(false)}
+ render()
+}
